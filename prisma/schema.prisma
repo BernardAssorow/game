@@ -1,0 +1,191 @@
+// prisma/schema.prisma
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  BUYER
+  SELLER
+  PROVIDER
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  DELIVERED
+  COMPLETED
+  REFUNDED
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id                   String                 @id @default(uuid())
+  name                 String
+  email                String                 @unique
+  password             String
+  role                 Role                   @default(BUYER)
+  isVerified           Boolean                @default(false)
+  balance              Float                  @default(0.0)
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+  
+  // Relations
+  products             Product[]              @relation("UserProducts")
+  services             Service[]              @relation("UserServices")
+  ordersAsBuyer        Order[]                @relation("BuyerOrders")
+  ordersAsSeller       Order[]                @relation("SellerOrders")
+  requests             Request[]
+  bids                 Bid[]
+  reviewsWritten       Review[]               @relation("WrittenReviews")
+  reviewsReceived      Review[]               @relation("ReceivedReviews")
+  chatsAsBuyer         ChatRoom[]             @relation("ChatBuyer")
+  chatsAsSeller        ChatRoom[]             @relation("ChatSeller")
+  chatMessages         ChatMessage[]
+  verificationRequests VerificationRequest[]
+}
+
+model Product {
+  id          String   @id @default(uuid())
+  title       String
+  description String
+  price       Float
+  imageUrl    String
+  category    String
+  isAvailable Boolean  @default(true)
+  sellerId    String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  seller      User     @relation("UserProducts", fields: [sellerId], references: [id], onDelete: Cascade)
+}
+
+model Service {
+  id          String   @id @default(uuid())
+  title       String
+  description String
+  price       Float
+  category    String
+  isAvailable Boolean  @default(true)
+  providerId  String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  provider    User     @relation("UserServices", fields: [providerId], references: [id], onDelete: Cascade)
+}
+
+model Order {
+  id           String      @id @default(uuid())
+  listingId    String
+  listingType  String
+  listingTitle String
+  price        Float
+  amount       Float
+  buyerId      String
+  sellerId     String
+  status       OrderStatus @default(PENDING)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  // Relations
+  buyer        User        @relation("BuyerOrders", fields: [buyerId], references: [id], onDelete: Cascade)
+  seller       User        @relation("SellerOrders", fields: [sellerId], references: [id], onDelete: Cascade)
+  reviews      Review[]
+}
+
+model Request {
+  id          String   @id @default(uuid())
+  title       String
+  description String
+  category    String
+  budget      Float
+  userId      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bids        Bid[]
+}
+
+model Bid {
+  id        String   @id @default(uuid())
+  requestId String
+  amount    Float
+  sellerId  String
+  message   String
+  createdAt DateTime @default(now())
+
+  // Relations
+  request   Request  @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  seller    User     @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+}
+
+model Review {
+  id          String   @id @default(uuid())
+  rating      Int
+  comments    String
+  orderId     String
+  reviewerId  String
+  revieweeId  String
+  createdAt   DateTime @default(now())
+
+  // Relations
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  reviewer    User     @relation("WrittenReviews", fields: [reviewerId], references: [id], onDelete: Cascade)
+  reviewee    User     @relation("ReceivedReviews", fields: [revieweeId], references: [id], onDelete: Cascade)
+}
+
+model ChatRoom {
+  id          String        @id @default(uuid())
+  buyerId     String
+  sellerId    String
+  listingId   String
+  listingType String
+  createdAt   DateTime      @default(now())
+
+  // Relations
+  buyer       User          @relation("ChatBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  seller      User          @relation("ChatSeller", fields: [sellerId], references: [id], onDelete: Cascade)
+  messages    ChatMessage[]
+
+  @@unique([buyerId, sellerId, listingId])
+}
+
+model ChatMessage {
+  id        String   @id @default(uuid())
+  roomId    String
+  senderId  String
+  text      String
+  createdAt DateTime @default(now())
+
+  // Relations
+  room      ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  sender    User     @relation(fields: [senderId], references: [id], onDelete: Cascade)
+}
+
+model VerificationRequest {
+  id          String             @id @default(uuid())
+  userId      String
+  studentId   String
+  schoolEmail String
+  phone       String
+  status      VerificationStatus @default(PENDING)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  // Relations
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
